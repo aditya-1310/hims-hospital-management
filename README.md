@@ -2,8 +2,8 @@
 
 A working MVP of the patient journey in a hospital: register a patient, book an OPD appointment, record the consultation, admit them to a bed, bill the stay, collect payment and discharge, which frees the bed. Built for the CodeShape 48-hour assignment.
 
-- **Live app:** _added on deployment_
-- **API base:** `<live app>/api` (same origin), see [docs/API.md](docs/API.md)
+- **Live app:** https://hims-o3gp.onrender.com (free Render instance: the first request after it has been idle can take about a minute while it wakes up)
+- **API base:** https://hims-o3gp.onrender.com/api (health check: [/api/health](https://hims-o3gp.onrender.com/api/health)), see [docs/API.md](docs/API.md)
 - **Walkthrough:** _link added on submission_
 
 All data is fictional demo data. This is not for clinical use.
