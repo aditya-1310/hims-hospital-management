@@ -1,0 +1,285 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  RECEPTION
+  DOCTOR
+  NURSE
+  BILLING
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum AppointmentStatus {
+  BOOKED
+  CONFIRMED
+  CHECKED_IN
+  COMPLETED
+  CANCELLED
+}
+
+enum WardType {
+  GENERAL
+  SEMI_PRIVATE
+  PRIVATE
+  ICU
+}
+
+enum BedStatus {
+  AVAILABLE
+  OCCUPIED
+  CLEANING
+  MAINTENANCE
+}
+
+enum AdmissionStatus {
+  ADMITTED
+  DISCHARGED
+}
+
+enum ChargeCategory {
+  CONSULTATION
+  ROOM
+  PROCEDURE
+  LAB
+  PHARMACY
+  OTHER
+}
+
+enum PaymentStatus {
+  UNPAID
+  PARTIALLY_PAID
+  PAID
+}
+
+enum PaymentMode {
+  CASH
+  CARD
+  UPI
+  BANK_TRANSFER
+  INSURANCE
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role
+  active       Boolean  @default(true)
+  doctor       Doctor?
+  createdAt    DateTime @default(now())
+}
+
+model Department {
+  id      Int      @id @default(autoincrement())
+  name    String   @unique
+  doctors Doctor[]
+}
+
+model Doctor {
+  id              Int           @id @default(autoincrement())
+  name            String
+  departmentId    Int
+  department      Department    @relation(fields: [departmentId], references: [id])
+  speciality      String
+  phone           String?
+  // Weekdays the doctor sees OPD patients: 0 = Sunday ... 6 = Saturday
+  availableDays   Int[]
+  startTime       String // "09:00"
+  endTime         String // "13:00"
+  slotMinutes     Int           @default(15)
+  consultationFee Decimal       @db.Decimal(12, 2)
+  active          Boolean       @default(true)
+  userId          Int?          @unique
+  user            User?         @relation(fields: [userId], references: [id])
+  appointments    Appointment[]
+  consultations   Consultation[]
+  admissions      Admission[]
+}
+
+model Patient {
+  id                    Int           @id @default(autoincrement())
+  uhid                  String        @unique
+  fullName              String
+  dateOfBirth           DateTime?     @db.Date
+  age                   Int?
+  gender                Gender
+  phone                 String
+  address               String
+  emergencyContactName  String
+  emergencyContactPhone String
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+  appointments          Appointment[]
+  consultations         Consultation[]
+  admissions            Admission[]
+  bills                 Bill[]
+
+  @@index([fullName])
+  @@index([phone])
+}
+
+model Appointment {
+  id           Int               @id @default(autoincrement())
+  patientId    Int
+  patient      Patient           @relation(fields: [patientId], references: [id])
+  doctorId     Int
+  doctor       Doctor            @relation(fields: [doctorId], references: [id])
+  date         DateTime          @db.Date
+  timeSlot     String // "10:30"
+  status       AppointmentStatus @default(BOOKED)
+  reason       String?
+  createdAt    DateTime          @default(now())
+  consultation Consultation?
+
+  // A partial unique index (see migration SQL) blocks two non-cancelled
+  // appointments for the same doctor, date and slot.
+  @@index([doctorId, date])
+}
+
+model Consultation {
+  id            Int         @id @default(autoincrement())
+  appointmentId Int         @unique
+  appointment   Appointment @relation(fields: [appointmentId], references: [id])
+  patientId     Int
+  patient       Patient     @relation(fields: [patientId], references: [id])
+  doctorId      Int
+  doctor        Doctor      @relation(fields: [doctorId], references: [id])
+  symptoms      String?
+  diagnosis     String
+  notes         String?
+  advice        String?
+  // [{ medicine, dosage, frequency, duration }]
+  prescription  Json        @default("[]")
+  createdAt     DateTime    @default(now())
+}
+
+model Ward {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  type      WardType
+  dailyRate Decimal  @db.Decimal(12, 2)
+  beds      Bed[]
+}
+
+model Bed {
+  id         Int         @id @default(autoincrement())
+  wardId     Int
+  ward       Ward        @relation(fields: [wardId], references: [id])
+  bedNumber  String
+  status     BedStatus   @default(AVAILABLE)
+  admissions Admission[]
+
+  @@unique([wardId, bedNumber])
+}
+
+model Admission {
+  id          Int             @id @default(autoincrement())
+  patientId   Int
+  patient     Patient         @relation(fields: [patientId], references: [id])
+  doctorId    Int
+  doctor      Doctor          @relation(fields: [doctorId], references: [id])
+  bedId       Int?
+  bed         Bed?            @relation(fields: [bedId], references: [id])
+  reason      String
+  admittedAt  DateTime        @default(now())
+  status      AdmissionStatus @default(ADMITTED)
+  dischargedAt DateTime?
+  bill        Bill?
+  discharge   Discharge?
+
+  // Partial unique indexes (see migration SQL): one active admission per
+  // patient and one active admission per bed.
+  @@index([status])
+}
+
+model ChargeRate {
+  id        Int            @id @default(autoincrement())
+  code      String         @unique
+  name      String
+  category  ChargeCategory
+  unitPrice Decimal        @db.Decimal(12, 2)
+}
+
+model Bill {
+  id              Int           @id @default(autoincrement())
+  billNo          String        @unique
+  patientId       Int
+  patient         Patient       @relation(fields: [patientId], references: [id])
+  admissionId     Int?          @unique
+  admission       Admission?    @relation(fields: [admissionId], references: [id])
+  discountPercent Decimal       @default(0) @db.Decimal(5, 2)
+  taxPercent      Decimal       @default(0) @db.Decimal(5, 2)
+  subtotal        Decimal       @default(0) @db.Decimal(12, 2)
+  discount        Decimal       @default(0) @db.Decimal(12, 2)
+  tax             Decimal       @default(0) @db.Decimal(12, 2)
+  total           Decimal       @default(0) @db.Decimal(12, 2)
+  paid            Decimal       @default(0) @db.Decimal(12, 2)
+  balance         Decimal       @default(0) @db.Decimal(12, 2)
+  paymentStatus   PaymentStatus @default(UNPAID)
+  createdAt       DateTime      @default(now())
+  items           BillItem[]
+  payments        Payment[]
+}
+
+model BillItem {
+  id          Int            @id @default(autoincrement())
+  billId      Int
+  bill        Bill           @relation(fields: [billId], references: [id], onDelete: Cascade)
+  category    ChargeCategory
+  description String
+  quantity    Int
+  unitPrice   Decimal        @db.Decimal(12, 2)
+  amount      Decimal        @db.Decimal(12, 2)
+  createdAt   DateTime       @default(now())
+}
+
+model Payment {
+  id           Int         @id @default(autoincrement())
+  billId       Int
+  bill         Bill        @relation(fields: [billId], references: [id])
+  amount       Decimal     @db.Decimal(12, 2)
+  mode         PaymentMode
+  reference    String?
+  paidAt       DateTime    @default(now())
+  receivedById Int
+}
+
+model Discharge {
+  id             Int       @id @default(autoincrement())
+  admissionId    Int       @unique
+  admission      Admission @relation(fields: [admissionId], references: [id])
+  dischargedAt   DateTime  @default(now())
+  finalDiagnosis String
+  summary        String
+  advice         String?
+  followUpDate   DateTime? @db.Date
+  overrideUsed   Boolean   @default(false)
+  overrideReason String?
+  balanceAtDischarge Decimal @db.Decimal(12, 2)
+  dischargedById Int
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  action    String
+  entity    String
+  entityId  Int
+  details   Json?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+}
