@@ -1,0 +1,9 @@
+node_modules
+dist
+.env
+*.log
+test-results
+playwright-report
+
+# Personal interview preparation, kept out of the submission
+interview-prep/
