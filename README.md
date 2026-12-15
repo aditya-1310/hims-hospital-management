@@ -4,7 +4,7 @@ A working MVP of the patient journey in a hospital: register a patient, book an 
 
 - **Live app:** https://hims-o3gp.onrender.com (free Render instance: the first request after it has been idle can take about a minute while it wakes up)
 - **API base:** https://hims-o3gp.onrender.com/api (health check: [/api/health](https://hims-o3gp.onrender.com/api/health)), see [docs/API.md](docs/API.md)
-- **Walkthrough:** _link added on submission_
+- **Walkthrough video (4:55):** https://drive.google.com/file/d/1D9DMcplhKtV46RB0PbBHckN6Gj9Q8B26/view
 
 All data is fictional demo data. This is not for clinical use.
 
